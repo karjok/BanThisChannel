@@ -2,6 +2,8 @@
   "manifest_version": 3,
   "name": "BanThisChannel",
   "version": "1.0.0",
+  "author": "karjok",
+  "homepage_url": "https://github.com/karjok",
   "description": "Blacklist / whitelist YouTube channels: remove videos from specific channels on the homepage and in suggestions.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.youtube.com/*"],
