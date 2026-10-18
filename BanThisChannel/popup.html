@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>BanThisChannel</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img class="banner" src="icons/banner.png" alt="BanThisChannel">
+    <span id="modeBadge" class="badge"></span>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="select" class="active">Select Channel</button>
+    <button data-tab="list">Lists</button>
+    <button data-tab="config">Config</button>
+  </nav>
+
+  <!-- TAB 1: Select Channel -->
+  <section id="tab-select" class="tab active">
+    <div class="toolbar">
+      <input id="selectSearch" type="search" placeholder="Search channels on this page...">
+      <button id="refreshBtn" class="icon" title="Refresh">⟳</button>
+    </div>
+    <div id="selectStatus" class="status"></div>
+    <ul id="selectList" class="list"></ul>
+  </section>
+
+  <!-- TAB 2: Lists -->
+  <section id="tab-list" class="tab">
+    <div class="segmented">
+      <button data-view="blacklist" class="active">Blacklist <span id="countBlack"></span></button>
+      <button data-view="whitelist">Whitelist <span id="countWhite"></span></button>
+    </div>
+    <div class="toolbar">
+      <input id="listSearch" type="search" placeholder="Search in list...">
+    </div>
+    <div class="toolbar">
+      <input id="manualName" type="text" placeholder="Add channel name manually...">
+      <button id="manualAdd">Add</button>
+    </div>
+    <ul id="listItems" class="list"></ul>
+
+    <div class="io">
+      <div class="toolbar">
+        <button id="exportBtn" title="Save blacklist &amp; whitelist to a JSON file">⬇ Export</button>
+        <button id="importBtn" title="Load from a JSON / TXT file">⬆ Import</button>
+        <input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" hidden>
+      </div>
+      <label class="check"><input type="checkbox" id="importReplace"> Replace existing lists (default: merge)</label>
+      <details>
+        <summary>Import from text (paste)</summary>
+        <textarea id="importText" rows="4" placeholder="Exported JSON, or one channel name per line (goes into the currently open list)"></textarea>
+        <button id="importTextBtn">Import text</button>
+      </details>
+      <div id="ioStatus" class="status"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: Config -->
+  <section id="tab-config" class="tab">
+    <label class="check"><input type="checkbox" id="cfgEnabled"> Enable extension</label>
+
+    <fieldset>
+      <legend>Mode</legend>
+      <label class="radio"><input type="radio" name="mode" value="blacklist"> <b>Blacklist</b> — show everything except channels in the blacklist</label>
+      <label class="radio"><input type="radio" name="mode" value="whitelist"> <b>Whitelist</b> — show only channels in the whitelist</label>
+      <div id="whitelistWarn" class="warn" hidden>⚠ The whitelist is empty: all videos will be removed.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Selectors (leave empty = default)</legend>
+      <label>Channel name — Home <textarea id="selHome" rows="2"></textarea></label>
+      <label>Channel name — Video page suggestions <textarea id="selVideo" rows="2"></textarea></label>
+      <label>Outer element (removed) — Home <textarea id="selHomeOuter" rows="1"></textarea></label>
+      <label>Outer element (removed) — Video page suggestions <textarea id="selVideoOuter" rows="1"></textarea></label>
+      <label>Channel name — Fullscreen suggestions (end screen) <textarea id="selVideowall" rows="1"></textarea></label>
+      <label>Outer element (removed) — Fullscreen suggestions <textarea id="selVideowallOuter" rows="1"></textarea></label>
+      <small>How to find one: right-click the channel name element → Inspect → right-click the node → Copy → Copy selector.</small>
+    </fieldset>
+
+    <div class="actions">
+      <button id="saveCfg" class="primary">Save</button>
+      <button id="resetCfg">Reset selectors</button>
+      <span id="cfgStatus" class="status"></span>
+    </div>
+  </section>
+
+  <footer>
+    Developed by <a href="https://github.com/karjok" target="_blank" rel="noopener noreferrer">Me</a> assisted by Claude
+  </footer>
+
+  <script src="defaults.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
