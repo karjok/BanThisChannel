@@ -335,7 +335,213 @@
       scan();
       sendResponse({ page: getPageType(), channels: Array.from(seen.values()) });
     }
+    if (msg && msg.type === 'BTC_PICK_ELEMENT') {
+      startElementPicker(msg.field);
+      sendResponse({ ok: true });
+    }
   });
+
+  let picker = null;
+
+  const PICKER_CSS_ID = 'btc-picker-style';
+  const PICKER_OVERLAY_ID = 'btc-picker-overlay';
+  const PICKER_TOOLTIP_ID = 'btc-picker-tooltip';
+
+  function pickerCss() {
+    return [
+      '#' + PICKER_OVERLAY_ID + '{display:none;position:fixed;pointer-events:none;z-index:2147483646;border:2px solid #d93025;background:rgba(217,48,37,.12);box-sizing:border-box;}',
+      '#' + PICKER_TOOLTIP_ID + '{display:none;position:fixed;pointer-events:none;z-index:2147483647;background:#202124;color:#e8eaed;font:12px/1.35 system-ui,sans-serif;padding:4px 8px;border-radius:4px;max-width:80vw;white-space:normal;overflow-wrap:anywhere;}',
+      '#' + PICKER_TOOLTIP_ID + '.btc-warn{background:#f9ab00;color:#202124;font-weight:600;}',
+      'html.btc-picking,html.btc-picking *{cursor:crosshair !important;}'
+    ].join('\n');
+  }
+
+  function cssEscapeIdent(s) {
+    if (typeof CSS !== 'undefined' && CSS.escape) return CSS.escape(s);
+    return String(s).replace(/([^a-zA-Z0-9_-])/g, '\\$1');
+  }
+
+  function segmentFor(node) {
+    let seg = node.tagName.toLowerCase();
+    if (node.id) seg += '#' + cssEscapeIdent(node.id);
+    const cls = typeof node.className === 'string' ? node.className : '';
+    const classes = cls.split(/\s+/).filter(Boolean).filter((c) => !c.startsWith('btc-'));
+    if (!node.id && classes.length) seg += '.' + classes.map(cssEscapeIdent).slice(0, 3).join('.');
+    return seg;
+  }
+
+  function matchesCount(sel) {
+    try { return document.querySelectorAll(sel).length; } catch (e) { return -1; }
+  }
+
+  function buildUniqueSelector(target) {
+    if (!target || target === document.body || target === document.documentElement) return null;
+    let builds = [];
+    let node = target;
+    let path = [];
+    while (node && node !== document.body && node !== document.documentElement) {
+      path.unshift(node);
+      node = node.parentElement;
+    }
+    for (let depth = 1; depth <= path.length; depth++) {
+      const chain = path.slice(path.length - depth);
+      const sel = chain.map((n) => {
+        let s = segmentFor(n);
+        let count = matchesCount(s);
+        if (count > 1 || count === -1) {
+          const parent = n.parentElement;
+          let idx = 1;
+          if (parent) {
+            const tag = n.tagName.toLowerCase();
+            idx = [...parent.children].filter((c) => c.tagName.toLowerCase() === tag).indexOf(n) + 1;
+          }
+          s += ':nth-of-type(' + idx + ')';
+        }
+        return s;
+      }).join(' > ');
+      builds.push(sel);
+      if (matchesCount(sel) === 1) return sel;
+    }
+    if (builds.length) return builds[builds.length - 1];
+    return segmentFor(target);
+  }
+
+  function pickerFieldKind(field) {
+    const f = String(field || '');
+    if (f.endsWith('Outer')) return 'outer';
+    if (f.endsWith('Title')) return 'title';
+    return 'channel';
+  }
+
+  function pickerWarning(el, field) {
+    if (!el) return '';
+    const kind = pickerFieldKind(field);
+    const text = btcNormalize(el.textContent || '');
+    const hasH3 = !!(el.querySelector && el.querySelector('h3'));
+    const viewsLike = /\d/.test(text) && /(view|penayangan|ditonton|•|·)/i.test(text);
+    if (kind === 'channel') {
+      if (hasH3) return 'Contains a video title — pick just the channel name element.';
+      if (text.length > 80) return 'Text is long — pick just the channel name element.';
+      if (viewsLike) return 'Looks like title/views text — pick just the channel name.';
+      return '';
+    }
+    if (kind === 'title') {
+      if (!hasH3 && el.tagName !== 'H3' && !(el.getAttribute && el.getAttribute('title'))) return 'No title here — pick the video title element.';
+      if (kind === 'title' && text.length > 200) return 'Text is very long — pick the title element, not the whole card.';
+      return '';
+    }
+    if (text.length > 400) return 'Very large element — pick the card that gets removed, not the whole feed.';
+    return '';
+  }
+
+  function startElementPicker(field) {
+    stopElementPicker(false);
+    let styleEl2 = document.getElementById(PICKER_CSS_ID);
+    if (!styleEl2) {
+      styleEl2 = document.createElement('style');
+      styleEl2.id = PICKER_CSS_ID;
+      styleEl2.textContent = pickerCss();
+      (document.head || document.documentElement).appendChild(styleEl2);
+    }
+    const overlay = document.createElement('div');
+    overlay.id = PICKER_OVERLAY_ID;
+    const tooltip = document.createElement('div');
+    tooltip.id = PICKER_TOOLTIP_ID;
+    document.documentElement.appendChild(overlay);
+    document.documentElement.appendChild(tooltip);
+    document.documentElement.classList.add('btc-picking');
+
+    let current = null;
+    let currentSelector = '';
+
+    function onMove(e) {
+      const t = e.composedPath ? e.composedPath()[0] : e.target;
+      if (!t || t === overlay || t === tooltip || t === document.documentElement || t === document.body) {
+        overlay.style.display = 'none';
+        tooltip.style.display = 'none';
+        tooltip.classList.remove('btc-warn');
+        current = null;
+        currentSelector = '';
+        return;
+      }
+      current = t;
+      const r = t.getBoundingClientRect();
+      overlay.style.display = 'block';
+      overlay.style.left = r.left + 'px';
+      overlay.style.top = r.top + 'px';
+      overlay.style.width = r.width + 'px';
+      overlay.style.height = r.height + 'px';
+      currentSelector = buildUniqueSelector(t) || '';
+      const warn = pickerWarning(t, field);
+      tooltip.classList.toggle('btc-warn', !!warn);
+      tooltip.textContent = warn ? '⚠ ' + warn : (currentSelector || t.tagName.toLowerCase());
+      tooltip.style.display = 'block';
+      const tw = tooltip.offsetWidth;
+      const th = tooltip.offsetHeight;
+      let left = r.left;
+      let top = r.top - th - 6;
+      if (top < 4) top = r.bottom + 6;
+      if (left + tw > window.innerWidth - 4) left = window.innerWidth - tw - 4;
+      if (left < 4) left = 4;
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = top + 'px';
+    }
+
+    function onClick(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.composedPath ? e.composedPath()[0] : e.target;
+      const el = (t && t !== overlay && t !== tooltip) ? t : current;
+      if (!el) return;
+      const warn = pickerWarning(el, field);
+      if (warn) {
+        tooltip.classList.add('btc-warn');
+        tooltip.textContent = '⚠ ' + warn;
+        return;
+      }
+      const sel = buildUniqueSelector(el) || '';
+      finish(sel);
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(null);
+      }
+    }
+
+    async function finish(sel) {
+      stopElementPicker(false);
+      if (sel) {
+        const cur = await chrome.storage.local.get(['selectors']);
+        const selectors = { ...(cur.selectors || {}), [field]: sel };
+        await chrome.storage.local.set({ selectors });
+      }
+      try { window.close(); } catch (e) {  }
+    }
+
+    function cleanup() {
+      window.removeEventListener('mousemove', onMove, true);
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('keydown', onKey, true);
+      document.documentElement.removeEventListener('scroll', onMove, true);
+      document.documentElement.classList.remove('btc-picking');
+      overlay.remove();
+      tooltip.remove();
+    }
+
+    picker = { cleanup, field };
+    window.addEventListener('mousemove', onMove, true);
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('keydown', onKey, true);
+    document.documentElement.addEventListener('scroll', onMove, true);
+  }
+
+  function stopElementPicker() {
+    if (!picker) return;
+    try { picker.cleanup(); } catch (e) {  }
+    picker = null;
+  }
 
   window.addEventListener('yt-navigate-finish', () => {
     seen.clear();

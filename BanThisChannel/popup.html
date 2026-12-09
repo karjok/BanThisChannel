@@ -89,15 +89,19 @@
 
     <fieldset>
       <legend>Selectors (leave empty = default)</legend>
-      <label>Channel name — Home <textarea id="selHome" rows="2"></textarea></label>
-      <label>Channel name — Video page suggestions <textarea id="selVideo" rows="2"></textarea></label>
-      <label>Outer element (removed) — Home <textarea id="selHomeOuter" rows="1"></textarea></label>
-      <label>Outer element (removed) — Video page suggestions <textarea id="selVideoOuter" rows="1"></textarea></label>
-      <label>Channel name — Fullscreen suggestions (end screen) <textarea id="selVideowall" rows="1"></textarea></label>
-      <label>Outer element (removed) — Fullscreen suggestions <textarea id="selVideowallOuter" rows="1"></textarea></label>
-      <label>Channel name — Search results <textarea id="selSearch" rows="1"></textarea></label>
-      <label>Outer element (removed) — Search results <textarea id="selSearchOuter" rows="1"></textarea></label>
-      <small>How to find one: right-click the channel name element → Inspect → right-click the node → Copy → Copy selector.</small>
+      <label>Channel name — Home <span class="sel-row"><textarea id="selHome" rows="2"></textarea><button type="button" class="pick-btn" data-field="home" aria-label="Pick channel name element — Home" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Channel name — Video page suggestions <span class="sel-row"><textarea id="selVideo" rows="2"></textarea><button type="button" class="pick-btn" data-field="video" aria-label="Pick channel name element — Video page suggestions" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Outer element (removed) — Home <span class="sel-row"><textarea id="selHomeOuter" rows="1"></textarea><button type="button" class="pick-btn" data-field="homeOuter" aria-label="Pick outer element — Home" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Outer element (removed) — Video page suggestions <span class="sel-row"><textarea id="selVideoOuter" rows="1"></textarea><button type="button" class="pick-btn" data-field="videoOuter" aria-label="Pick outer element — Video page suggestions" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Channel name — Fullscreen suggestions (end screen) <span class="sel-row"><textarea id="selVideowall" rows="1"></textarea><button type="button" class="pick-btn" data-field="videowall" aria-label="Pick channel name element — Fullscreen suggestions" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Outer element (removed) — Fullscreen suggestions <span class="sel-row"><textarea id="selVideowallOuter" rows="1"></textarea><button type="button" class="pick-btn" data-field="videowallOuter" aria-label="Pick outer element — Fullscreen suggestions" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Channel name — Search results <span class="sel-row"><textarea id="selSearch" rows="1"></textarea><button type="button" class="pick-btn" data-field="search" aria-label="Pick channel name element — Search results" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Outer element (removed) — Search results <span class="sel-row"><textarea id="selSearchOuter" rows="1"></textarea><button type="button" class="pick-btn" data-field="searchOuter" aria-label="Pick outer element — Search results" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Video title — Home <span class="sel-row"><textarea id="selHomeTitle" rows="1"></textarea><button type="button" class="pick-btn" data-field="homeTitle" aria-label="Pick video title element — Home" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Video title — Video page suggestions <span class="sel-row"><textarea id="selVideoTitle" rows="1"></textarea><button type="button" class="pick-btn" data-field="videoTitle" aria-label="Pick video title element — Video page suggestions" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Video title — Search results <span class="sel-row"><textarea id="selSearchTitle" rows="1"></textarea><button type="button" class="pick-btn" data-field="searchTitle" aria-label="Pick video title element — Search results" title="Pick an element on the YouTube page">◎</button></span></label>
+      <label>Video title — Fullscreen suggestions (end screen) <span class="sel-row"><textarea id="selVideowallTitle" rows="1"></textarea><button type="button" class="pick-btn" data-field="videowallTitle" aria-label="Pick video title element — Fullscreen suggestions" title="Pick an element on the YouTube page">◎</button></span></label>
+      <small>How to find one: click <b>◎ Pick</b>, then click the element on the YouTube page. Or right-click the element → Inspect → Copy selector and paste it here.</small>
     </fieldset>
 
     <div class="actions">
@@ -105,6 +109,23 @@
       <button id="resetCfg">Reset selectors</button>
       <span id="cfgStatus" class="status" role="status" aria-live="polite" aria-atomic="true"></span>
     </div>
+
+    <fieldset>
+      <legend>Backup config</legend>
+      <div class="toolbar">
+        <button id="cfgExportBtn" title="Save settings (mode, auto-remove toggles, custom selectors) to a JSON file">⬇ Export config</button>
+        <button id="cfgImportBtn" title="Restore settings from a config JSON file">⬆ Import config</button>
+        <input type="file" id="cfgImportFile" accept=".json,application/json" hidden>
+      </div>
+      <details>
+        <summary>Import config from text (paste)</summary>
+        <label class="sr-only" for="cfgImportText">Import config from pasted JSON</label>
+        <textarea id="cfgImportText" rows="4" placeholder="Pasted config JSON exports here"></textarea>
+        <button id="cfgImportTextBtn">Import config text</button>
+      </details>
+      <small>Config only — blacklist/whitelist are backed up with Export in the Lists tab.</small>
+      <div id="cfgIoStatus" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+    </fieldset>
   </section>
 
   <footer>
