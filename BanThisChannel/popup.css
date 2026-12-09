@@ -15,7 +15,12 @@
 ::selection { background: var(--accent); color: #fff; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-body { width: 420px; max-width: 100vw; min-height: 300px; margin: 0; font: 13px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); overflow-wrap: break-word; }
+html { width: 480px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--accent) transparent; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { width: 6px; }
+html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
+html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover { background: var(--danger); }
+html::-webkit-scrollbar-track, body::-webkit-scrollbar-track, html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner { background: transparent; }
+body { width: 480px; min-height: 300px; margin: 0; font: 13px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); overflow-wrap: break-word; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--accent) transparent; overflow-x: hidden; }
 header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; background: #0f0f0f; }
 .banner { height: 30px; width: auto; display: block; }
 .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #272727; color: #aaa; text-transform: uppercase; letter-spacing: .5px; }
@@ -40,11 +45,13 @@ button:not(:disabled):hover { border-color: var(--muted); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 button.icon { width: 32px; padding: 0; }
-.list { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.list { list-style: none; margin: 0; padding: 0; max-height: 380px; overflow-y: auto; scrollbar-gutter: stable; border: 1px solid var(--line); border-radius: 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .list:empty { display: none; }
 .list::-webkit-scrollbar { width: 8px; }
-.list::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 4px; }
+.list::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+.list::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 .list::-webkit-scrollbar-track { background: transparent; }
+.list::-webkit-scrollbar-corner { background: transparent; }
 .list li { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .list li:last-child { border-bottom: 0; }
 .list li:not(.empty):hover { background: var(--soft); }
@@ -81,10 +88,20 @@ label.check.inline select { margin-inline-start: 6px; max-width: 100%; }
 label.check.inline select:disabled { opacity: .55; }
 .hint { margin: 2px 0 8px; }
 .hint code { font-size: 11px; background: var(--soft); padding: 0 4px; border-radius: 4px; }
+.sel-row { display: flex; gap: 6px; align-items: flex-start; margin-top: 3px; }
+.sel-row textarea { flex: 1; min-width: 0; margin-top: 0; }
+.pick-btn { flex: none; width: 32px; height: 32px; padding: 0; font-size: 13px; line-height: 1; }
 .list .regex-entry { font-family: ui-monospace, monospace; }
 .list .badge-regex { flex: none; font-size: 10px; padding: 1px 5px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
 .list .badge-invalid { flex: none; font-size: 10px; padding: 1px 5px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); }
 .list button { flex: none; }
+.list li.editing { display: block; }
+.edit-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.edit-form .edit-text { flex: 1; min-width: 0; }
+.edit-form label.edit-regex { display: flex; align-items: center; gap: 6px; margin: 0; flex: none; }
+.edit-form label.edit-regex input { margin: 0; }
+.edit-error { display: block; margin-top: 4px; color: var(--danger); font-size: 12px; }
+.edit-error:empty { display: none; }
 footer { padding: 8px 12px 10px; border-top: 1px solid var(--line); text-align: center; font-size: 11px; color: var(--muted); }
 footer a { color: var(--link); text-decoration: none; font-weight: 600; }
 footer a:hover { text-decoration: underline; }

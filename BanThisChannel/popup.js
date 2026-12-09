@@ -90,6 +90,169 @@ async function removeFrom(listKey, item) {
   await chrome.storage.local.set({ [listKey]: next });
 }
 
+function editTargetOptions(selected) {
+  const sel = document.createElement('select');
+  sel.className = 'edit-target';
+  sel.setAttribute('aria-label', 'Regex matches');
+  [['both', 'channel + title'], ['channel', 'channel only'], ['title', 'title only']].forEach(([v, label]) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = label;
+    if (v === selected) o.selected = true;
+    sel.appendChild(o);
+  });
+  return sel;
+}
+
+function findEditRow(key) {
+  return [...document.querySelectorAll('#listItems li')].find((n) => n.dataset.btcKey === key);
+}
+
+function focusEditBtn(text) {
+  const btn = document.querySelector(`#listItems button[aria-label="${CSS.escape('Edit ' + text)}"]`);
+  if (btn) btn.focus({ preventScroll: true });
+}
+
+function startEdit(item) {
+  const key = entryKey(item);
+  const prev = document.querySelector('#listItems li.editing');
+  if (prev && prev._btcCancel) prev._btcCancel();
+  const li = findEditRow(key);
+  if (!li || li.classList.contains('editing')) return;
+  state._editingKey = key;
+  const { text, isRegex } = entryLabel(item);
+  li.classList.add('editing');
+  li.textContent = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'edit-form';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'edit-text';
+  input.value = text;
+  input.setAttribute('aria-label', isRegex ? 'Regex pattern' : 'Channel name');
+
+  const rxLabel = document.createElement('label');
+  rxLabel.className = 'check inline edit-regex';
+  const rx = document.createElement('input');
+  rx.type = 'checkbox';
+  rx.checked = isRegex;
+  rxLabel.appendChild(rx);
+  rxLabel.appendChild(document.createTextNode(' Regex'));
+  const targetSel = editTargetOptions((item && item.target) || 'both');
+  targetSel.disabled = !isRegex;
+  rxLabel.appendChild(targetSel);
+
+  const saveBtn = document.createElement('button');
+  saveBtn.textContent = 'Save';
+  saveBtn.className = 'primary';
+  saveBtn.title = 'Save changes';
+  saveBtn.setAttribute('aria-label', `Save changes to ${text}`);
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.title = 'Cancel editing';
+  cancelBtn.setAttribute('aria-label', `Cancel editing ${text}`);
+
+  const err = document.createElement('span');
+  err.className = 'edit-error';
+  err.setAttribute('role', 'alert');
+
+  rx.addEventListener('change', () => { targetSel.disabled = !rx.checked; });
+  cancelBtn.addEventListener('click', cancelEdit);
+  saveBtn.addEventListener('click', saveEdit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveEdit();
+    else if (e.key === 'Escape') cancelEdit();
+  });
+  li.addEventListener('focusout', (e) => {
+    if (!li.contains(e.relatedTarget)) cancelEdit();
+  });
+
+  function cancelEdit() {
+    state._editingKey = null;
+    delete li._btcCancel;
+    li.classList.remove('editing');
+    renderList();
+    focusEditBtn(text);
+  }
+  li._btcCancel = cancelEdit;
+
+  async function saveEdit() {
+    const v = input.value.trim();
+    if (!v) { err.textContent = 'Empty — nothing saved.'; return; }
+    const replacement = rx.checked ? { pattern: v, regex: true, target: targetSel.value } : btcNormalize(v);
+    const cur = state.cfg[state.view];
+    const oldKey = entryKey(item);
+    const newKey = entryKey(replacement);
+    if (newKey !== oldKey && cur.some((n) => entryKey(n) === newKey)) {
+      err.textContent = 'That entry already exists in this list.';
+      return;
+    }
+    if (rx.checked) {
+      const parsed = btcParseRegex(v);
+      if (parsed.error) { err.textContent = 'Invalid regex: ' + parsed.error; return; }
+    }
+    const idx = cur.findIndex((n) => entryKey(n) === oldKey);
+    if (idx < 0) { cancelEdit(); return; }
+    const next = [...cur];
+    next[idx] = replacement;
+    state._editingKey = null;
+    delete li._btcCancel;
+    await chrome.storage.local.set({ [state.view]: next });
+    renderList();
+    focusEditBtn(entryLabel(replacement).text);
+  }
+
+  wrap.appendChild(input);
+  wrap.appendChild(rxLabel);
+  wrap.appendChild(saveBtn);
+  wrap.appendChild(cancelBtn);
+  li.appendChild(wrap);
+  li.appendChild(err);
+  input.focus();
+  input.select();
+}
+
+function makeEditRow(item) {
+  const li = document.createElement('li');
+  li.dataset.btcKey = entryKey(item);
+  const { text, isRegex, error } = entryLabel(item);
+  const span = document.createElement('span');
+  span.className = 'name' + (isRegex ? ' regex-entry' : '');
+  span.textContent = capEntryText(text);
+  span.title = text;
+  li.appendChild(span);
+  if (isRegex) {
+    const badge = document.createElement('span');
+    badge.className = 'badge-regex';
+    badge.textContent = 'regex';
+    badge.title = 'Matches: ' + ((item && item.target) || 'both');
+    li.appendChild(badge);
+  }
+  if (error) {
+    const badge = document.createElement('span');
+    badge.className = 'badge-invalid';
+    badge.textContent = 'invalid';
+    badge.title = error;
+    li.appendChild(badge);
+  }
+  const editBtn = document.createElement('button');
+  editBtn.textContent = 'Edit';
+  editBtn.title = 'Edit this entry';
+  editBtn.setAttribute('aria-label', `Edit ${text}`);
+  editBtn.addEventListener('click', () => startEdit(item));
+  li.appendChild(editBtn);
+  const removeBtn = document.createElement('button');
+  removeBtn.textContent = 'Remove';
+  removeBtn.title = 'Remove from list';
+  removeBtn.setAttribute('aria-label', `Remove ${text} from ${state.view}`);
+  removeBtn.addEventListener('click', () => removeFrom(state.view, item));
+  li.appendChild(removeBtn);
+  return li;
+}
+
 function activateTab(btn, focus) {
   $$('.tabs button').forEach((b) => {
     const on = b === btn;
@@ -212,20 +375,60 @@ function renderList() {
     .filter((n) => btcKey(entryLabel(n).text).includes(q))
     .sort((a, b) => entryLabel(a).text.localeCompare(entryLabel(b).text));
   const ul = $('#listItems');
-  const cacheKey = state.view + '|' + q + '|' + items.map(entryKey).join('\n');
+  const editingKey = state._editingKey || '';
+  const cacheKey = state.view + '|' + q + '|' + items.map(entryKey).join('\n') + '|' + editingKey;
   if (state._listCacheKey === cacheKey) return;
   state._listCacheKey = cacheKey;
   const prevY = ul.scrollTop;
-  const prevFocus = document.activeElement && ul.contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+  const activeEl = document.activeElement;
+  const prevFocus = activeEl && ul.contains(activeEl) ? activeEl.getAttribute('aria-label') : null;
+  const inEdit = !!(activeEl && ul.contains(activeEl) && activeEl.closest('li.editing'));
+  const editingRow = state._editingKey ? findEditRow(state._editingKey) : null;
   ul.textContent = '';
   items.forEach((item) =>
-    ul.appendChild(makeRow(item, [{ label: 'Remove', title: 'Remove from list', ariaLabel: `Remove ${entryLabel(item).text} from ${state.view}`, onClick: () => removeFrom(state.view, item) }], item))
+    ul.appendChild(makeEditRow(item))
   );
   if (!items.length) {
     ul.appendChild(emptyRow(q ? 'No entries match your search.' : (state.view === 'whitelist' ? 'Whitelist is empty. Nothing is allowed through yet.' : 'Nothing banned yet. Add a channel above, or use Select Channel.')));
   }
   ul.scrollTop = prevY;
-  if (prevFocus) {
+  if (editingRow && state._editingKey) {
+    const item = cfg[state.view].find((n) => entryKey(n) === state._editingKey);
+    const fresh = findEditRow(state._editingKey);
+    if (item && fresh && !fresh.classList.contains('editing')) {
+      const prevVal = editingRow.querySelector('.edit-text')?.value;
+      const prevRx = editingRow.querySelector('.edit-regex input')?.checked;
+      const prevTarget = editingRow.querySelector('.edit-target')?.value;
+      const prevErr = editingRow.querySelector('.edit-error')?.textContent;
+      const prevTag = activeEl && activeEl.classList && activeEl.classList.contains('edit-text') ? 'text'
+        : activeEl && activeEl.classList && activeEl.classList.contains('edit-target') ? 'target'
+        : activeEl && activeEl.tagName === 'BUTTON' && activeEl.classList.contains('primary') ? 'save'
+        : activeEl && activeEl.tagName === 'BUTTON' ? 'cancel' : '';
+      startEdit(item);
+      const rowNow = findEditRow(state._editingKey);
+      if (rowNow) {
+        const inp = rowNow.querySelector('.edit-text');
+        if (inp && prevVal !== undefined) inp.value = prevVal;
+        const rxNow = rowNow.querySelector('.edit-regex input');
+        const tgtNow = rowNow.querySelector('.edit-target');
+        if (rxNow && prevRx !== undefined) {
+          rxNow.checked = prevRx;
+          if (tgtNow) tgtNow.disabled = !prevRx;
+        }
+        if (tgtNow && prevTarget !== undefined) tgtNow.value = prevTarget;
+        const errNow = rowNow.querySelector('.edit-error');
+        if (errNow && prevErr) errNow.textContent = prevErr;
+        if (inEdit && prevTag) {
+          const sel = prevTag === 'text' ? '.edit-text'
+            : prevTag === 'target' ? '.edit-target'
+            : prevTag === 'save' ? '.edit-form button.primary'
+            : '.edit-form button:not(.primary)';
+          const target = rowNow.querySelector(sel);
+          if (target) target.focus({ preventScroll: true });
+        }
+      }
+    }
+  } else if (prevFocus && !inEdit) {
     const btn = ul.querySelector(`button[aria-label="${CSS.escape(prevFocus)}"]`);
     if (btn) btn.focus({ preventScroll: true });
   }
@@ -362,7 +565,8 @@ async function renderConfig() {
   [
     ['selHome', 'home'], ['selVideo', 'video'], ['selHomeOuter', 'homeOuter'], ['selVideoOuter', 'videoOuter'],
     ['selVideowall', 'videowall'], ['selVideowallOuter', 'videowallOuter'],
-    ['selSearch', 'search'], ['selSearchOuter', 'searchOuter']
+    ['selSearch', 'search'], ['selSearchOuter', 'searchOuter'],
+    ['selHomeTitle', 'homeTitle'], ['selVideoTitle', 'videoTitle'], ['selSearchTitle', 'searchTitle'], ['selVideowallTitle', 'videowallTitle']
   ].forEach(
     ([id, k]) => {
       const el = $('#' + id);
@@ -396,7 +600,11 @@ $('#saveCfg').addEventListener('click', async () => {
     videowall: $('#selVideowall').value.trim(),
     videowallOuter: $('#selVideowallOuter').value.trim(),
     search: $('#selSearch').value.trim(),
-    searchOuter: $('#selSearchOuter').value.trim()
+    searchOuter: $('#selSearchOuter').value.trim(),
+    homeTitle: $('#selHomeTitle').value.trim(),
+    videoTitle: $('#selVideoTitle').value.trim(),
+    searchTitle: $('#selSearchTitle').value.trim(),
+    videowallTitle: $('#selVideowallTitle').value.trim()
   };
   for (const [k, v] of Object.entries(selectors)) {
     if (!v) continue;
@@ -418,6 +626,121 @@ $('#resetCfg').addEventListener('click', async () => {
   await chrome.storage.local.set({ selectors: {} });
   await renderConfig();
   flash('Selectors reset to default');
+});
+
+$$('.pick-btn').forEach((btn) => btn.addEventListener('click', async () => {
+  const field = btn.dataset.field;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !tab.url || !tab.url.startsWith('https://www.youtube.com/')) {
+    flash('Open a YouTube page first, then pick an element.', true);
+    return;
+  }
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'BTC_PICK_ELEMENT', field });
+  } catch (e) {
+    flash('Not connected to the page. Refresh the YouTube tab and try again.', true);
+    return;
+  }
+  flash('Click an element on the YouTube page to save it — Esc cancels.');
+  setTimeout(() => window.close(), 350);
+}));
+
+function cfgFlash(msg, isErr) {
+  const el = $('#cfgIoStatus');
+  el.textContent = msg;
+  el.classList.toggle('is-error', !!isErr);
+}
+
+async function exportConfig() {
+  const s = await chrome.storage.local.get(null);
+  const data = {
+    app: 'BanThisChannel',
+    kind: 'config',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    enabled: s.enabled !== false,
+    mode: s.mode === 'whitelist' ? 'whitelist' : 'blacklist',
+    blockMix: s.blockMix === true,
+    blockCollab: s.blockCollab === true,
+    selectors: s.selectors && typeof s.selectors === 'object' ? s.selectors : {}
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `banthischannel-config-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  cfgFlash('Config exported.');
+}
+
+function parseConfigImport(text) {
+  let data;
+  try {
+    data = JSON.parse(String(text || '').trim());
+  } catch (e) {
+    throw new Error('Not valid JSON');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.app !== 'BanThisChannel' || data.kind !== 'config') {
+    throw new Error('Unrecognized format (expected a BanThisChannel config export)');
+  }
+  const out = {};
+  if ('enabled' in data) out.enabled = data.enabled !== false;
+  if ('mode' in data) {
+    if (data.mode !== 'blacklist' && data.mode !== 'whitelist') throw new Error('Invalid mode');
+    out.mode = data.mode;
+  }
+  if ('blockMix' in data) out.blockMix = data.blockMix === true;
+  if ('blockCollab' in data) out.blockCollab = data.blockCollab === true;
+  if ('selectors' in data && data.selectors !== undefined) {
+    const user = data.selectors;
+    if (!user || typeof user !== 'object' || Array.isArray(user)) throw new Error('Invalid selectors');
+    const known = ['home', 'video', 'homeOuter', 'videoOuter', 'search', 'searchOuter', 'videowall', 'videowallOuter', 'homeTitle', 'videoTitle', 'searchTitle', 'videowallTitle'];
+    const selectors = {};
+    for (const k of known) {
+      if (!(k in user)) continue;
+      const v = user[k];
+      if (v === null || v === undefined) { selectors[k] = ''; continue; }
+      if (typeof v !== 'string') throw new Error(`Selector "${k}" must be text`);
+      const sel = v.trim();
+      if (sel) {
+        try { document.createDocumentFragment().querySelector(sel); }
+        catch (e) { throw new Error(`Invalid selector "${k}"`); }
+      }
+      selectors[k] = sel;
+    }
+    out.selectors = selectors;
+  }
+  if (!Object.keys(out).length) throw new Error('Config file has no settings to import');
+  return out;
+}
+
+async function applyConfigImport(text) {
+  try {
+    const update = parseConfigImport(text);
+    await chrome.storage.local.set(update);
+    await refreshCfg();
+    await renderConfig();
+    renderBadge();
+    cfgFlash('Config imported ✓');
+  } catch (e) {
+    cfgFlash('Import failed: ' + e.message + '. Nothing was changed.', true);
+  }
+}
+
+$('#cfgExportBtn').addEventListener('click', exportConfig);
+$('#cfgImportBtn').addEventListener('click', () => $('#cfgImportFile').click());
+$('#cfgImportFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  applyConfigImport(await file.text());
+});
+$('#cfgImportTextBtn').addEventListener('click', async () => {
+  await applyConfigImport($('#cfgImportText').value);
+  $('#cfgImportText').value = '';
 });
 
 function renderBadge() {
