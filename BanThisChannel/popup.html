@@ -11,35 +11,46 @@
     <span id="modeBadge" class="badge"></span>
   </header>
 
-  <nav class="tabs">
-    <button data-tab="select" class="active">Select Channel</button>
-    <button data-tab="list">Lists</button>
-    <button data-tab="config">Config</button>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button data-tab="select" class="active" role="tab" id="tabbtn-select" aria-controls="tab-select" aria-selected="true">Select Channel</button>
+    <button data-tab="list" role="tab" id="tabbtn-list" aria-controls="tab-list" aria-selected="false" tabindex="-1">Lists</button>
+    <button data-tab="config" role="tab" id="tabbtn-config" aria-controls="tab-config" aria-selected="false" tabindex="-1">Config</button>
   </nav>
 
-  <!-- TAB 1: Select Channel -->
-  <section id="tab-select" class="tab active">
+  <section id="tab-select" class="tab active" role="tabpanel" aria-labelledby="tabbtn-select">
     <div class="toolbar">
+      <label class="sr-only" for="selectSearch">Search channels on this page</label>
       <input id="selectSearch" type="search" placeholder="Search channels on this page...">
-      <button id="refreshBtn" class="icon" title="Refresh">⟳</button>
+      <button id="refreshBtn" class="icon" title="Refresh" aria-label="Refresh channel list">⟳</button>
     </div>
-    <div id="selectStatus" class="status"></div>
+    <div id="selectStatus" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
     <ul id="selectList" class="list"></ul>
   </section>
 
-  <!-- TAB 2: Lists -->
-  <section id="tab-list" class="tab">
-    <div class="segmented">
-      <button data-view="blacklist" class="active">Blacklist <span id="countBlack"></span></button>
-      <button data-view="whitelist">Whitelist <span id="countWhite"></span></button>
+  <section id="tab-list" class="tab" role="tabpanel" aria-labelledby="tabbtn-list">
+    <div class="segmented" role="group" aria-label="List to edit">
+      <button data-view="blacklist" class="active" aria-pressed="true">Blacklist <span id="countBlack"></span></button>
+      <button data-view="whitelist" aria-pressed="false">Whitelist <span id="countWhite"></span></button>
     </div>
     <div class="toolbar">
+      <label class="sr-only" for="listSearch">Search in list</label>
       <input id="listSearch" type="search" placeholder="Search in list...">
     </div>
     <div class="toolbar">
-      <input id="manualName" type="text" placeholder="Add channel name manually...">
+      <label class="sr-only" for="manualName">Add a channel name or regex</label>
+      <input id="manualName" type="text" placeholder="Channel name, or /regex/ for title &amp; channel..." aria-describedby="manualHint">
       <button id="manualAdd">Add</button>
     </div>
+    <div class="toolbar">
+      <label class="check inline"><input type="checkbox" id="manualRegex"> Regular expression
+        <select id="manualTarget" title="Regex matches: channel name, video title, or both" disabled>
+          <option value="both">channel + title</option>
+          <option value="channel">channel only</option>
+          <option value="title">title only</option>
+        </select>
+      </label>
+    </div>
+    <small class="hint" id="manualHint">Plain text = channel name (case-insensitive). With <b>Regular expression</b> ticked, the text is a regex (e.g. <code>/shorts|#shorts/i</code>, <code>^AURA.*(music|song)$</code>) matched against the channel name and/or the video title.</small>
     <ul id="listItems" class="list"></ul>
 
     <div class="io">
@@ -51,22 +62,29 @@
       <label class="check"><input type="checkbox" id="importReplace"> Replace existing lists (default: merge)</label>
       <details>
         <summary>Import from text (paste)</summary>
+        <label class="sr-only" for="importText">Import from pasted text</label>
         <textarea id="importText" rows="4" placeholder="Exported JSON, or one channel name per line (goes into the currently open list)"></textarea>
         <button id="importTextBtn">Import text</button>
       </details>
-      <div id="ioStatus" class="status"></div>
+      <div id="ioStatus" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
     </div>
   </section>
 
-  <!-- TAB 3: Config -->
-  <section id="tab-config" class="tab">
+  <section id="tab-config" class="tab" role="tabpanel" aria-labelledby="tabbtn-config">
     <label class="check"><input type="checkbox" id="cfgEnabled"> Enable extension</label>
 
     <fieldset>
       <legend>Mode</legend>
-      <label class="radio"><input type="radio" name="mode" value="blacklist"> <b>Blacklist</b> — show everything except channels in the blacklist</label>
-      <label class="radio"><input type="radio" name="mode" value="whitelist"> <b>Whitelist</b> — show only channels in the whitelist</label>
+      <label class="radio"><input type="radio" name="mode" value="blacklist"> <b>Blacklist</b>: show everything except channels in the blacklist</label>
+      <label class="radio"><input type="radio" name="mode" value="whitelist"> <b>Whitelist</b>: show only channels in the whitelist</label>
       <div id="whitelistWarn" class="warn" hidden>⚠ The whitelist is empty: all videos will be removed.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Auto-remove</legend>
+      <label class="check"><input type="checkbox" id="cfgBlockMix"> Hide “Mix” radio playlists and playlist cards</label>
+      <label class="check"><input type="checkbox" id="cfgBlockCollab"> Hide collaborative videos (more than one channel)</label>
+      <small>Off by default. Detection is structural (stacked thumbnail, radio link, multiple channel rows), so it works in every UI language. No English text matching.</small>
     </fieldset>
 
     <fieldset>
@@ -77,13 +95,15 @@
       <label>Outer element (removed) — Video page suggestions <textarea id="selVideoOuter" rows="1"></textarea></label>
       <label>Channel name — Fullscreen suggestions (end screen) <textarea id="selVideowall" rows="1"></textarea></label>
       <label>Outer element (removed) — Fullscreen suggestions <textarea id="selVideowallOuter" rows="1"></textarea></label>
+      <label>Channel name — Search results <textarea id="selSearch" rows="1"></textarea></label>
+      <label>Outer element (removed) — Search results <textarea id="selSearchOuter" rows="1"></textarea></label>
       <small>How to find one: right-click the channel name element → Inspect → right-click the node → Copy → Copy selector.</small>
     </fieldset>
 
     <div class="actions">
       <button id="saveCfg" class="primary">Save</button>
       <button id="resetCfg">Reset selectors</button>
-      <span id="cfgStatus" class="status"></span>
+      <span id="cfgStatus" class="status" role="status" aria-live="polite" aria-atomic="true"></span>
     </div>
   </section>
 
