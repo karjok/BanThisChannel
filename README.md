@@ -31,7 +31,10 @@ Everything is stored locally in your browser (`chrome.storage.local`). Nothing g
 | --- | --- |
 | **Select Channel tab** | Detects the channels currently visible on the active page so you can ban/allow them with one click. No typing needed. |
 | **Blacklist & Whitelist** | Two separate lists, each with search and a manual "add by name" box. |
+| **Regex filters** | Tick **Regular expression**, choose channel / title / both, and enter a pattern like `/shorts|#shorts/i`. Works in both lists. |
+| **Hide Mix & collaborations** | Optionally hides auto-generated Mix radio playlists and multi-channel (collaborative) videos (off by default). Detection is structural, so it works in any UI language. |
 | **Homepage filtering** | Removes videos from listed channels on the YouTube homepage feed. |
+| **Search results** | Removes listed channels / regex-matched titles from `ytd-video-renderer` search cards. |
 | **Video page suggestions** | Removes listed channels from the sidebar recommendations on a watch page. |
 | **End screen / fullscreen suggestions** | Removes listed channels from the in-player videowall (the grid shown when a video ends or is paused). |
 | **SPA aware** | Rescans automatically on YouTube navigation (`yt-navigate-finish`) and on DOM changes (`MutationObserver`), with a small debounce so it doesn't thrash. |
@@ -86,6 +89,7 @@ Here's where you manage what's actually blocked or allowed.
 - **Segmented switch** at the top toggles between **Blacklist** and **Whitelist**, with a live count for each.
 - **Search** filters the currently open list.
 - **Manual add** takes a channel name and adds it to the currently open list. Press Enter or click **Add**. Names are whitespace-normalized and matched case-insensitively, so `Some  Channel` and `some channel` are the same entry.
+- **Regex add** — tick **Regular expression**, pick what it matches (channel name, video title, or both) and enter a pattern. `pattern`, `/pattern/` and `/pattern/flags` are accepted; bare patterns are case-insensitive, `/…/flags` uses the given flags (`g`/`y` are dropped). Examples: `/shorts|#shorts/i`, `^AURA.*(music|song)$`, `playlist`. In blacklist mode a match hides the video; in whitelist mode only matching videos/channel names are kept. Invalid patterns are flagged in the list and skipped while filtering.
 - **Remove** deletes an entry from the currently open list.
 
 Matching is by displayed channel name, not by channel ID. Two different channels with the same display name can't be told apart.
@@ -99,6 +103,11 @@ This tab controls how the extension behaves and where it looks.
   - **Blacklist** — show everything except channels in the blacklist.
   - **Whitelist** — show only channels in the whitelist.
   - There's a warning if you pick whitelist with an empty whitelist, because that means *every* video gets removed.
+
+#### Auto-remove
+
+- **Hide "Mix" radio playlists and playlist cards** — removes auto-generated Mix cards and playlist cards everywhere (home feed, watch suggestions, search results). Detection is structural and so language-independent: a radio link (`list=RD…` / `start_radio=1`), a stacked/collection thumbnail (`yt-collection-thumbnail-view-model`), or `data-is-mix` on end-screen stills. The localized Mix badge word is only a fallback. It also hides the music track shelf shown in a watch page's description by default; with this toggle off, individual tracks there are still filtered by your blacklist/whitelist (track title + artist name).
+- **Hide collaborative videos** — removes videos credited to more than one channel (detected by counting channel spans in the card's first metadata row, so the localized "and …" wording doesn't matter).
 
 #### Selectors
 
@@ -177,7 +186,7 @@ Behavior:
 
 - **Selector-dependent** — if YouTube changes its markup, filtering can stop working until the selectors are updated.
 - **Name-based matching** — same-name channels can't be distinguished, and renamed channels won't match old entries.
-- **Home and watch pages only** — search results, channel pages, and Shorts aren't filtered explicitly.
+- **Home, watch, and search pages only** — channel pages and Shorts aren't filtered explicitly.
 - **Needs a refresh** — already-open YouTube tabs must be reloaded after install.
 - **Not on the Web Store** — you have to load it as an unpacked extension.
 - **Empty whitelist removes everything** — the UI warns you, but it's still worth knowing.
